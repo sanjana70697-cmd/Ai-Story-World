@@ -93,7 +93,9 @@ import com.example.data.FirestoreStoryRepository
 import com.example.data.GeminiAiStoryGenerator
 import com.example.firebase.FirebaseRestCloudStorageService
 import com.example.firebase.authStateFlow
+import com.example.firebase.createCredentialManagerSafely
 import com.example.firebase.extractSessionAccountInfo
+import com.example.firebase.safeFirebaseAuth
 import com.example.firebase.signOutUser
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.HomeScreen
@@ -117,8 +119,7 @@ import com.example.visuals.FalImageToVideoGenerator
 import com.example.visuals.GeminiNanoBananaImageGenerator
 import com.example.visuals.GeminiSceneVisualAnalyzer
 import com.example.visuals.LocalStoryVisualRepository
-import com.google.firebase.Firebase
-import com.google.firebase.auth.auth
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 
 object StoryWorldRoutes {
@@ -182,18 +183,31 @@ fun StoryWorldApp() {
         return
     }
 
-    val auth = Firebase.auth
+    val context = LocalContext.current
+    val auth = remember(context) { safeFirebaseAuth(context) }
+    if (auth == null) {
+        AuthScreen(
+            isFirebaseConfigured = false,
+            onAuthSuccess = {}
+        )
+        return
+    }
+
     val currentUser by auth.authStateFlow().collectAsStateWithLifecycle(initialValue = auth.currentUser)
     val user = currentUser
 
     if (user == null) {
-        AuthScreen(onAuthSuccess = {})
+        AuthScreen(
+            isFirebaseConfigured = true,
+            onAuthSuccess = {}
+        )
     } else {
         val accountInfo = remember(user.uid, user.displayName, user.email, user.photoUrl) {
             extractSessionAccountInfo(user)
         }
         key(user.uid) {
             AuthenticatedStoryWorldRoot(
+                auth = auth,
                 currentUserId = accountInfo.uid,
                 displayName = accountInfo.displayName,
                 email = accountInfo.email,
@@ -207,6 +221,7 @@ fun StoryWorldApp() {
 
 @Composable
 private fun AuthenticatedStoryWorldRoot(
+    auth: FirebaseAuth,
     currentUserId: String,
     displayName: String,
     email: String,
@@ -216,7 +231,7 @@ private fun AuthenticatedStoryWorldRoot(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
+    val credentialManager = remember(context) { createCredentialManagerSafely(context) }
 
     val viewModel: StoryWorldViewModel = viewModel(
         key = currentUserId,
@@ -225,8 +240,12 @@ private fun AuthenticatedStoryWorldRoot(
                 val app = checkNotNull(this[APPLICATION_KEY]) {
                     "APPLICATION_KEY missing from CreationExtras"
                 }
-                val databaseId = app.getString(R.string.firestore_database_id)
-                val db = FirebaseFirestore.getInstance(databaseId)
+                val databaseId = runCatching { app.getString(R.string.firestore_database_id) }.getOrDefault("")
+                val db = if (databaseId.isNotBlank()) {
+                    FirebaseFirestore.getInstance(databaseId)
+                } else {
+                    FirebaseFirestore.getInstance()
+                }
                 val bucket = runCatching {
                     val resId = app.resources.getIdentifier("google_storage_bucket", "string", app.packageName)
                     if (resId != 0) app.getString(resId) else ""
@@ -236,7 +255,7 @@ private fun AuthenticatedStoryWorldRoot(
                 StoryWorldViewModel(
                     currentUserId = currentUserId,
                     storyGenerator = GeminiAiStoryGenerator(),
-                    cloudRepository = FirestoreStoryRepository(db = db, auth = Firebase.auth),
+                    cloudRepository = FirestoreStoryRepository(db = db, auth = auth),
                     audioRepository = LocalStoryAudioRepository(
                         context = app,
                         ttsGenerator = GeminiAiVoiceTtsGenerator()
@@ -251,7 +270,7 @@ private fun AuthenticatedStoryWorldRoot(
                     initialDisplayName = displayName,
                     initialEmail = email,
                     cloudStorage = FirebaseRestCloudStorageService(
-                        auth = Firebase.auth,
+                        auth = auth,
                         storageBucket = bucket
                     ),
                     initialPhotoUrl = photoUrl,

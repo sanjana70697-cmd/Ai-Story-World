@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import com.example.R
 import com.example.firebase.attemptAutoSignIn
+import com.example.firebase.createCredentialManagerSafely
 import com.example.firebase.onGoogleSignInClicked
 import com.example.firebase.openGoogleAccountRecovery
 import com.example.ui.components.GoldMetallicBrush
@@ -93,18 +94,28 @@ private enum class AuthMode(val label: String, val ctaLabel: String, val descrip
 
 @Composable
 fun AuthScreen(
+    isFirebaseConfigured: Boolean = true,
     onAuthSuccess: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
+    val credentialManager = remember(context) { createCredentialManagerSafely(context) }
 
     var authMode by remember { mutableStateOf(AuthMode.LOGIN) }
-    var isLoading by remember { mutableStateOf(true) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var isLoading by remember { mutableStateOf(isFirebaseConfigured) }
+    var errorMessage by remember(isFirebaseConfigured) {
+        mutableStateOf(
+            if (isFirebaseConfigured) null
+            else "Firebase configuration (app/google-services.json) is missing in this APK build. Include google-services.json and rebuild to sign in."
+        )
+    }
     var showRecoveryDialog by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(isFirebaseConfigured) {
+        if (!isFirebaseConfigured) {
+            isLoading = false
+            return@LaunchedEffect
+        }
         attemptAutoSignIn(
             context = context,
             credentialManager = credentialManager,
