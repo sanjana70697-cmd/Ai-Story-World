@@ -1,0 +1,198 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidCategory(cat) {
+      return cat in ['HORROR_MYSTERY', 'FANTASY_ADVENTURE', 'INSPIRATIONAL', 'ROMANCE_DRAMA', 'COMEDY'];
+    }
+
+    function isValidMood(mood) {
+      return mood in ['CINEMATIC', 'SUSPENSEFUL', 'WHIMSICAL', 'HEARTWARMING', 'MELANCHOLIC', 'LIGHTHEARTED'];
+    }
+
+    function isValidLanguage(lang) {
+      return lang in ['ENGLISH', 'HINDI', 'SPANISH', 'FRENCH', 'JAPANESE', 'ARABIC'];
+    }
+
+    function isValidLength(len) {
+      return len in ['SHORT', 'MEDIUM', 'EPIC'];
+    }
+
+    function isValidOptionalMediaMap(data, field, maxKeys) {
+      return !(field in data.keys()) ||
+             (data[field] is map && data[field].keys().size() <= maxKeys);
+    }
+
+    function isValidUserStory(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 180 &&
+             data.introduction is string && data.introduction.size() >= 1 && data.introduction.size() <= 4000 &&
+             data.plotSummary is string && data.plotSummary.size() >= 1 && data.plotSummary.size() <= 4000 &&
+             data.scenes is list && data.scenes.size() >= 1 && data.scenes.size() <= 12 &&
+             data.scenes[0] is map &&
+             data.ending is string && data.ending.size() >= 1 && data.ending.size() <= 4000 &&
+             data.category is string && isValidCategory(data.category) &&
+             data.mood is string && isValidMood(data.mood) &&
+             data.language is string && isValidLanguage(data.language) &&
+             data.lengthLabel is string && isValidLength(data.lengthLabel) &&
+             data.mainCharacter is string && data.mainCharacter.size() <= 140 &&
+             data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 600 &&
+             data.durationMinutes is int && data.durationMinutes >= 1 && data.durationMinutes <= 60 &&
+             data.savedToLibrary is bool &&
+             data.favorite is bool &&
+             isValidOptionalMediaMap(data, 'audioRefs', 15) &&
+             isValidOptionalMediaMap(data, 'mediaRefs', 20);
+    }
+
+    function isValidUserPreferences(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.storytellerName is string && data.storytellerName.size() >= 1 && data.storytellerName.size() <= 60 &&
+             data.preferredLanguage is string && isValidLanguage(data.preferredLanguage) &&
+             (!('preferredVoiceId' in data.keys()) || (data.preferredVoiceId is string && data.preferredVoiceId.size() >= 1 && data.preferredVoiceId.size() <= 40)) &&
+             data.autoPlayNextScene is bool &&
+             data.highQualityAudio is bool &&
+             data.ambientSoundscape is bool &&
+             data.cinemaLockMode is bool &&
+             data.savedSampleIds is list && data.savedSampleIds.size() <= 50 &&
+             (data.savedSampleIds.size() == 0 || data.savedSampleIds[0] is string) &&
+             data.favoriteSampleIds is list && data.favoriteSampleIds.size() <= 50 &&
+             (data.favoriteSampleIds.size() == 0 || data.favoriteSampleIds[0] is string) &&
+             data.recentStoryIds is list && data.recentStoryIds.size() <= 50 &&
+             (data.recentStoryIds.size() == 0 || data.recentStoryIds[0] is string) &&
+             (!('listeningHistory' in data.keys()) || (data.listeningHistory is list && data.listeningHistory.size() <= 50 && (data.listeningHistory.size() == 0 || data.listeningHistory[0] is string))) &&
+             (!('profileImageUrl' in data.keys()) || (data.profileImageUrl is string && data.profileImageUrl.size() <= 800)) &&
+             (!('profileStoragePath' in data.keys()) || (data.profileStoragePath is string && data.profileStoragePath.size() <= 256)) &&
+             (!('accountEmail' in data.keys()) || (data.accountEmail is string && data.accountEmail.size() <= 160)) &&
+             (!('authProvider' in data.keys()) || (data.authProvider is string && data.authProvider.size() <= 40)) &&
+             (!('lastSyncedAtMillis' in data.keys()) || (data.lastSyncedAtMillis is int && data.lastSyncedAtMillis >= 0));
+    }
+
+    match /users/{userId}/stories/{storyId} {
+      allow get: if isOwner(userId) && isValidId(storyId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(storyId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'title', 'introduction', 'plotSummary', 'scenes', 'ending',
+                         'category', 'mood', 'language', 'lengthLabel', 'mainCharacter', 'topic',
+                         'durationMinutes', 'savedToLibrary', 'favorite', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'title', 'introduction', 'plotSummary', 'scenes', 'ending',
+                         'category', 'mood', 'language', 'lengthLabel', 'mainCharacter', 'topic',
+                         'durationMinutes', 'savedToLibrary', 'favorite', 'audioRefs', 'mediaRefs',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidUserStory(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(storyId) &&
+                       isValidUserStory(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time && (
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'introduction', 'plotSummary', 'scenes', 'ending', 'updatedAt'
+                         ]) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'introduction', 'plotSummary', 'scenes', 'ending',
+                           'audioRefs', 'mediaRefs', 'updatedAt'
+                         ]) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'savedToLibrary', 'favorite', 'updatedAt'
+                         ]) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'introduction', 'plotSummary', 'scenes', 'ending',
+                           'savedToLibrary', 'favorite', 'updatedAt'
+                         ]) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'audioRefs', 'updatedAt'
+                         ]) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'mediaRefs', 'updatedAt'
+                         ]) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'audioRefs', 'mediaRefs', 'updatedAt'
+                         ]) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'introduction', 'plotSummary', 'scenes', 'ending',
+                           'category', 'mood', 'language', 'lengthLabel', 'mainCharacter', 'topic',
+                           'durationMinutes', 'savedToLibrary', 'favorite', 'audioRefs', 'mediaRefs', 'updatedAt'
+                         ])
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(storyId);
+    }
+
+    match /users/{userId}/preferences/{prefId} {
+      allow get: if isOwner(userId) && prefId == 'profile';
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       prefId == 'profile' &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'storytellerName', 'preferredLanguage', 'preferredVoiceId',
+                         'autoPlayNextScene', 'highQualityAudio', 'ambientSoundscape', 'cinemaLockMode',
+                         'savedSampleIds', 'favoriteSampleIds', 'recentStoryIds', 'listeningHistory',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'storytellerName', 'preferredLanguage', 'preferredVoiceId',
+                         'autoPlayNextScene', 'highQualityAudio', 'ambientSoundscape', 'cinemaLockMode',
+                         'savedSampleIds', 'favoriteSampleIds', 'recentStoryIds', 'listeningHistory',
+                         'profileImageUrl', 'profileStoragePath', 'accountEmail', 'authProvider',
+                         'lastSyncedAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidUserPreferences(incoming());
+
+      allow update: if isOwner(userId) &&
+                       prefId == 'profile' &&
+                       isValidUserPreferences(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'storytellerName', 'preferredLanguage', 'preferredVoiceId',
+                         'autoPlayNextScene', 'highQualityAudio', 'ambientSoundscape', 'cinemaLockMode',
+                         'savedSampleIds', 'favoriteSampleIds', 'recentStoryIds', 'listeningHistory',
+                         'profileImageUrl', 'profileStoragePath', 'accountEmail', 'authProvider',
+                         'lastSyncedAtMillis', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && prefId == 'profile';
+    }
+  }
+}

@@ -1,0 +1,74 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // Global default-deny safety net
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidSegment(seg) {
+      return seg is string && seg.size() >= 1 && seg.size() <= 128 && seg.matches('^[a-zA-Z0-9._\\-]+$');
+    }
+
+    // User profile avatar image (max 5 MB, image MIME only)
+    match /users/{userId}/profile/{fileName} {
+      allow get, list: if isOwner(userId) && isValidSegment(fileName);
+      allow create, update: if isOwner(userId) &&
+                               isValidSegment(fileName) &&
+                               request.resource != null &&
+                               request.resource.size > 0 &&
+                               request.resource.size <= 5 * 1024 * 1024 &&
+                               request.resource.contentType.matches('image/(jpeg|jpg|png|webp)');
+      allow delete: if isOwner(userId) && isValidSegment(fileName);
+    }
+
+    // Story scene illustrations (max 5 MB, image MIME only)
+    match /users/{userId}/stories/{storyId}/images/{fileName} {
+      allow get, list: if isOwner(userId) && isValidSegment(storyId) && isValidSegment(fileName);
+      allow create, update: if isOwner(userId) &&
+                               isValidSegment(storyId) &&
+                               isValidSegment(fileName) &&
+                               request.resource != null &&
+                               request.resource.size > 0 &&
+                               request.resource.size <= 5 * 1024 * 1024 &&
+                               request.resource.contentType.matches('image/(png|jpeg|jpg|webp)');
+      allow delete: if isOwner(userId) && isValidSegment(storyId) && isValidSegment(fileName);
+    }
+
+    // Chapter voice narration audio (max 25 MB, audio MIME only)
+    match /users/{userId}/stories/{storyId}/audio/{fileName} {
+      allow get, list: if isOwner(userId) && isValidSegment(storyId) && isValidSegment(fileName);
+      allow create, update: if isOwner(userId) &&
+                               isValidSegment(storyId) &&
+                               isValidSegment(fileName) &&
+                               request.resource != null &&
+                               request.resource.size > 0 &&
+                               request.resource.size <= 25 * 1024 * 1024 &&
+                               request.resource.contentType.matches('audio/(wav|x-wav|vnd\\.wave|mpeg|mp4|L16)');
+      allow delete: if isOwner(userId) && isValidSegment(storyId) && isValidSegment(fileName);
+    }
+
+    // Animated story scene video clips (max 50 MB, MP4 only)
+    match /users/{userId}/stories/{storyId}/videos/{fileName} {
+      allow get, list: if isOwner(userId) && isValidSegment(storyId) && isValidSegment(fileName);
+      allow create, update: if isOwner(userId) &&
+                               isValidSegment(storyId) &&
+                               isValidSegment(fileName) &&
+                               request.resource != null &&
+                               request.resource.size > 0 &&
+                               request.resource.size <= 50 * 1024 * 1024 &&
+                               request.resource.contentType == 'video/mp4';
+      allow delete: if isOwner(userId) && isValidSegment(storyId) && isValidSegment(fileName);
+    }
+  }
+}

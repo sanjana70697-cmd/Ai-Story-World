@@ -1,0 +1,6 @@
+{
+  "name": "AI Story World",
+  "description": "Every Story Has a World — A cinematic AI audio & interactive storytelling app in deep matte black and metallic gold.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

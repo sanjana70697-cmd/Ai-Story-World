@@ -1,0 +1,219 @@
+{
+  "entities": {
+    "UserStory": {
+      "title": "UserStory",
+      "description": "An AI-generated or user-edited story saved in a user's personal AI Story World library, including optional audio and visual cloud storage references.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID of the story owner."
+        },
+        "title": {
+          "type": "string",
+          "description": "Attractive story title."
+        },
+        "introduction": {
+          "type": "string",
+          "description": "Opening introduction of the story."
+        },
+        "plotSummary": {
+          "type": "string",
+          "description": "Concise summary of the developed plot."
+        },
+        "scenes": {
+          "type": "array",
+          "description": "Ordered chapters or scenes containing sceneNumber, title, durationSeconds, and narrativeText."
+        },
+        "ending": {
+          "type": "string",
+          "description": "Meaningful concluding passage."
+        },
+        "category": {
+          "type": "string",
+          "description": "StoryCategory enum name."
+        },
+        "mood": {
+          "type": "string",
+          "description": "StoryMood enum name."
+        },
+        "language": {
+          "type": "string",
+          "description": "StoryLanguage enum name."
+        },
+        "lengthLabel": {
+          "type": "string",
+          "description": "StoryLength enum name."
+        },
+        "mainCharacter": {
+          "type": "string",
+          "description": "Main character name or brief description."
+        },
+        "topic": {
+          "type": "string",
+          "description": "Original story prompt or topic."
+        },
+        "durationMinutes": {
+          "type": "integer",
+          "description": "Estimated reading/listening duration in minutes."
+        },
+        "savedToLibrary": {
+          "type": "boolean",
+          "description": "Whether the story is bookmarked in Saved Stories."
+        },
+        "favorite": {
+          "type": "boolean",
+          "description": "Whether the story is marked as a Favorite."
+        },
+        "audioRefs": {
+          "type": "object",
+          "description": "Optional map of chapter audio metadata and Cloud Storage references keyed by scene index."
+        },
+        "mediaRefs": {
+          "type": "object",
+          "description": "Optional map of generated scene illustration and animated clip Cloud Storage references."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "introduction",
+        "plotSummary",
+        "scenes",
+        "ending",
+        "category",
+        "mood",
+        "language",
+        "lengthLabel",
+        "mainCharacter",
+        "topic",
+        "durationMinutes",
+        "savedToLibrary",
+        "favorite",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserPreferences": {
+      "title": "UserPreferences",
+      "description": "Per-user storyteller profile settings, profile avatar metadata, preferred language, and playback history.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID."
+        },
+        "storytellerName": {
+          "type": "string",
+          "description": "Display name shown on the home greeting and profile."
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "description": "StoryLanguage enum name."
+        },
+        "preferredVoiceId": {
+          "type": "string",
+          "description": "Preferred AI narrator voice identifier (e.g. Sulafat)."
+        },
+        "autoPlayNextScene": {
+          "type": "boolean",
+          "description": "Auto-advance scenes setting."
+        },
+        "highQualityAudio": {
+          "type": "boolean",
+          "description": "Studio spatial audio toggle."
+        },
+        "ambientSoundscape": {
+          "type": "boolean",
+          "description": "Ambient soundscape toggle."
+        },
+        "cinemaLockMode": {
+          "type": "boolean",
+          "description": "Cinema dimming lock toggle."
+        },
+        "savedSampleIds": {
+          "type": "array",
+          "description": "Saved curated sample story IDs."
+        },
+        "favoriteSampleIds": {
+          "type": "array",
+          "description": "Favorited curated sample story IDs."
+        },
+        "recentStoryIds": {
+          "type": "array",
+          "description": "Recently played story IDs."
+        },
+        "listeningHistory": {
+          "type": "array",
+          "description": "Encoded resume playback positions per story (storyId|sceneIndex|positionMs|durationMs)."
+        },
+        "profileImageUrl": {
+          "type": "string",
+          "description": "Optional Cloud Storage download URL for the user's profile avatar."
+        },
+        "profileStoragePath": {
+          "type": "string",
+          "description": "Optional Cloud Storage object path for the user's profile avatar."
+        },
+        "accountEmail": {
+          "type": "string",
+          "description": "Optional authenticated account email metadata."
+        },
+        "authProvider": {
+          "type": "string",
+          "description": "Authentication provider identifier (e.g. Google Sign-In)."
+        },
+        "lastSyncedAtMillis": {
+          "type": "integer",
+          "description": "Client-recorded epoch milliseconds of the most recent successful cloud sync."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "storytellerName",
+        "preferredLanguage",
+        "preferredVoiceId",
+        "autoPlayNextScene",
+        "highQualityAudio",
+        "ambientSoundscape",
+        "cinemaLockMode",
+        "savedSampleIds",
+        "favoriteSampleIds",
+        "recentStoryIds",
+        "listeningHistory",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/stories/{storyId}": {
+      "schema": { "$ref": "#/entities/UserStory" },
+      "description": "User-owned AI generated and edited stories."
+    },
+    "/users/{userId}/preferences/{prefId}": {
+      "schema": { "$ref": "#/entities/UserPreferences" },
+      "description": "User profile preferences and sample bookmark state (doc id: profile)."
+    }
+  }
+}
